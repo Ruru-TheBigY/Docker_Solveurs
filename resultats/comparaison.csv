@@ -1,0 +1,4 @@
+timestamp,solver,format,status,wall_time_seconds,cpu_user_seconds,cpu_system_seconds,cpu_total_seconds,cpu_percent,peak_ram_mib,variables,clauses,instance_sha256,solver_instance_sha256
+2026-11-17T09:45:50.275038,cadical,cnf,UNKNOWN,2.8063,0.15,0.13,0.28,14.0,64.89,14741,594162,ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8,ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8
+2026-11-17T09:45:52.568307,march,cnf,UNKNOWN,2.2045,0.18,0.04,0.22,14.0,25.6,14741,594162,ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8,ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8
+2026-11-17T09:45:55.848790,depqbf,qdimacs,UNSAT,3.2428,0.34,0.22,0.56,21.0,232.9,14741,594162,ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8,4e6af8b2f95f3b0fa235e67b75a7c1375840c0f46f23cde26360f7bba5baaaee

@@ -1,0 +1,23 @@
+{
+    "timestamp": "2026-11-17T09:45:55.848790",
+    "solver": "depqbf",
+    "image": "depqbf-solver",
+    "format": "qdimacs",
+    "status": "UNSAT",
+    "return_code": 20,
+    "wall_time_seconds": 3.2428,
+    "cpu_user_seconds": 0.34,
+    "cpu_system_seconds": 0.22,
+    "cpu_total_seconds": 0.56,
+    "cpu_percent": 21.0,
+    "peak_ram_mib": 232.9,
+    "variables": 14741,
+    "clauses": 594162,
+    "instance_sha256": "ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8",
+    "solver_instance_sha256": "4e6af8b2f95f3b0fa235e67b75a7c1375840c0f46f23cde26360f7bba5baaaee",
+    "timeout_seconds": 3600,
+    "memory_limit": "2g",
+    "cpu_limit": "2",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python_version": "3.11.8"
+}

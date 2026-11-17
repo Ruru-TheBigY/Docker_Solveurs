@@ -1,0 +1,42 @@
+c --- [ banner ] -------------------------------------------------------------
+c 
+c CaDiCaL SAT Solver
+c Copyright (c) 2016-2026
+c A. Biere, M. Fleury, N. Froleyks, K. Fazekas, F. Pollitt, T. Faller
+c JKU Linz, University of Freiburg, TU Wien
+c 
+c Version 3.0.1 c60730422e758ef1cebe7aeddf2dda31c996bf04
+c g++ (Debian 12.2.0-14+deb12u1) 12.2.0 -Wall -Wextra -O3 -DNDEBUG
+c Mon Nov 16 22:13:09 UTC 2026 Linux buildkitsandbox 5.15.167.4-microsoft-standard-WSL2 x86_64
+c 
+c --- [ parsing input ] ------------------------------------------------------
+c 
+c reading DIMACS file from '/data/problem'
+c opening file to read '/data/problem'
+c found 'p cnf 14741 594162' header
+
+cadical: error: /data/problem:592095: parse error: too many clauses
+Command exited with non-zero status 1
+	Command being timed: "cadical /data/problem"
+	User time (seconds): 0.15
+	System time (seconds): 0.13
+	Percent of CPU this job got: 14%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.03
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 66448
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 35
+	Minor (reclaiming a frame) page faults: 15408
+	Voluntary context switches: 17663
+	Involuntary context switches: 8
+	Swaps: 0
+	File system inputs: 6752
+	File system outputs: 0
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

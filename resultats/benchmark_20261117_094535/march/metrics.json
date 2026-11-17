@@ -1,0 +1,23 @@
+{
+    "timestamp": "2026-11-17T09:45:52.568307",
+    "solver": "march",
+    "image": "march:latest",
+    "format": "cnf",
+    "status": "UNKNOWN",
+    "return_code": 1,
+    "wall_time_seconds": 2.2045,
+    "cpu_user_seconds": 0.18,
+    "cpu_system_seconds": 0.04,
+    "cpu_total_seconds": 0.22,
+    "cpu_percent": 14.0,
+    "peak_ram_mib": 25.6,
+    "variables": 14741,
+    "clauses": 594162,
+    "instance_sha256": "ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8",
+    "solver_instance_sha256": "ba0ca4132826bd250a9f99559ae1ebdfcce0852083ed3c180edec74a8ca5b7f8",
+    "timeout_seconds": 3600,
+    "memory_limit": "2g",
+    "cpu_limit": "2",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python_version": "3.11.8"
+}
