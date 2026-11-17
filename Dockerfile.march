@@ -1,0 +1,32 @@
+
+FROM debian:bookworm-slim
+
+# Dépendances
+RUN apt-get update && apt-get install -y \
+    git \
+    build-essential \
+    ca-certificates \
+    time \
+    && rm -rf /var/lib/apt/lists/*
+
+# Récupération de March
+WORKDIR /opt
+
+RUN git clone https://github.com/marijnheule/march-SAT-solver.git
+
+WORKDIR /opt/march-SAT-solver
+
+# Compilation avec compatibilité GCC ancienne
+RUN make clean && \
+    make march_pa CFLAGS="-O3 -fno-strict-aliasing -Wall -DNDEBUG -fcommon -fgnu89-inline"
+
+# Vérification
+RUN test -x /opt/march-SAT-solver/march_nh
+
+# PATH
+ENV PATH="/opt/march-SAT-solver:${PATH}"
+
+# Dossier des instances
+WORKDIR /data
+
+ENTRYPOINT ["march_nh"]

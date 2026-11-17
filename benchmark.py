@@ -5,23 +5,35 @@ import json
 import re
 import hashlib
 import platform
+import csv
 
 from pathlib import Path
 from datetime import datetime
-import csv
 
 
 # ==========================================
 # CONFIGURATION
 # ==========================================
 
-IMAGE = "cadical-solver"
-
-INSTANCE = Path("instances/carre_magique.cnf")
+INSTANCE = Path("instances/carre_magique_9.cnf")
 
 RESULTS_DIR = Path("resultats")
 
-SOLVER_NAME = "cadical"
+MEMORY_LIMIT = "2g"
+CPU_LIMIT = 2
+
+# Configuration des solveurs
+SOLVERS = {
+    "cadical": {
+        "image": "cadical-solver",
+        "executable": "cadical"
+    },
+
+    "march": {
+        "image": "march:latest",
+        "executable": "march_nh"
+    }
+}
 
 
 # ==========================================
@@ -42,6 +54,7 @@ def sha256_file(path):
 def parse_cnf(path):
 
     with open(path, "r") as f:
+
         for line in f:
 
             if line.startswith("p cnf"):
@@ -75,12 +88,14 @@ def extract_memory(text):
 
 def detect_status(text, return_code):
 
-    if re.search(r"s SATISFIABLE", text):
-        return "SAT"
-
-    if re.search(r"s UNSATISFIABLE", text):
+    # UNSAT doit être testé avant SAT
+    if re.search(r"^\s*s\s+UNSATISFIABLE\b", text, re.MULTILINE):
         return "UNSAT"
 
+    if re.search(r"^\s*s\s+SATISFIABLE\b", text, re.MULTILINE):
+        return "SAT"
+
+    # Codes de retour classiques des solveurs SAT
     if return_code == 10:
         return "SAT"
 
@@ -91,54 +106,107 @@ def detect_status(text, return_code):
 
 
 # ==========================================
-# BENCHMARK
+# SAUVEGARDE CSV
 # ==========================================
 
-def run_benchmark():
+def update_comparison(metrics):
 
-    if not INSTANCE.exists():
-        raise FileNotFoundError(INSTANCE)
+    csv_path = RESULTS_DIR / "comparaison.csv"
 
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    fields = [
+        "timestamp",
+        "solver",
+        "status",
+        "exit_code",
+        "wall_time_seconds",
+        "cpu_time_seconds",
+        "cpu_usage_percent",
+        "peak_ram_mib",
+        "variables",
+        "clauses",
+        "sha256"
+    ]
 
-    output_dir = RESULTS_DIR / f"{SOLVER_NAME}_{timestamp}"
+    row = {
+        "timestamp": metrics["timestamp"],
+        "solver": metrics["solver"],
+        "status": metrics["status"],
+        "exit_code": metrics["exit_code"],
+
+        "wall_time_seconds":
+            metrics["performance"]["wall_time_seconds"],
+
+        "cpu_time_seconds":
+            metrics["performance"]["cpu_time_seconds"],
+
+        "cpu_usage_percent":
+            metrics["performance"]["cpu_usage_percent"],
+
+        "peak_ram_mib":
+            metrics["performance"]["peak_ram_mib"],
+
+        "variables": metrics["problem"]["variables"],
+        "clauses": metrics["problem"]["clauses"],
+        "sha256": metrics["problem"]["sha256"]
+    }
+
+    with open(csv_path, "a", newline="", encoding="utf-8") as f:
+
+        writer = csv.DictWriter(f, fieldnames=fields)
+
+        if f.tell() == 0:
+            writer.writeheader()
+
+        writer.writerow(row)
+
+
+# ==========================================
+# EXÉCUTION D'UN SOLVEUR
+# ==========================================
+
+def run_solver(solver_name, config, problem_copy, cnf_info):
+
+    image = config["image"]
+    executable = config["executable"]
+
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d_%H-%M-%S"
+    )
+
+    output_dir = RESULTS_DIR / f"{solver_name}_{timestamp}"
 
     output_dir.mkdir(parents=True, exist_ok=False)
 
-    # Copie de l'instance pour conserver
-    # exactement le problème utilisé.
-    problem_copy = output_dir / "problem.cnf"
+    # ======================================
+    # COMMANDE DOCKER
+    # ======================================
 
-    problem_copy.write_bytes(INSTANCE.read_bytes())
-
-    # Statistiques de l'instance
-    cnf_info = parse_cnf(problem_copy)
-
-    # Vérification de Docker
-    subprocess.run(
-        ["docker", "info"],
-        check=True,
-        capture_output=True,
-        text=True
-    )
-
-    # Commande Docker
     docker_command = [
         "docker", "run",
         "--rm",
-        "--memory=2g",
-        "--cpus=2",
+
+        f"--memory={MEMORY_LIMIT}",
+        f"--cpus={CPU_LIMIT}",
+
         "-v",
         f"{problem_copy.resolve()}:/data/problem.cnf:ro",
+
         "--entrypoint",
         "/usr/bin/time",
-        IMAGE,
+
+        image,
+
         "-v",
-        "cadical",
+        executable,
         "/data/problem.cnf"
     ]
 
-    print("Lancement de CaDiCaL...")
+    print(f"\nLancement de {solver_name.upper()}...")
+    print("Image :", image)
+
+    # ======================================
+    # EXÉCUTION
+    # ======================================
 
     start = time.perf_counter()
 
@@ -152,16 +220,25 @@ def run_benchmark():
 
     wall_time = end - start
 
-    # Récupération des sorties
     stdout = process.stdout
     stderr = process.stderr
 
+    # ======================================
+    # SAUVEGARDE DES LOGS
+    # ======================================
+
     (output_dir / "solver.log").write_text(
-        stdout + "\n" + stderr,
+        "========== STDOUT ==========\n"
+        + stdout
+        + "\n========== STDERR ==========\n"
+        + stderr,
         encoding="utf-8"
     )
 
-    # Extraction des statistiques GNU Time
+    # ======================================
+    # EXTRACTION DES STATISTIQUES
+    # ======================================
+
     cpu_user = extract_time(
         r"User time \(seconds\):\s*([\d.]+)",
         stderr
@@ -181,17 +258,23 @@ def run_benchmark():
     peak_ram = extract_memory(stderr)
 
     cpu_percent = extract_time(
-        r"Percent of CPU this job got:\s*(\d+)%?",
+        r"Percent of CPU this job got:\s*([\d.]+)%",
         stderr
     )
 
-    # Détection du résultat
+    # ======================================
+    # DÉTECTION DU RÉSULTAT
+    # ======================================
+
     status = detect_status(
         stdout + "\n" + stderr,
         process.returncode
     )
 
-    # Récupération de la solution
+    # ======================================
+    # SAUVEGARDE DE LA SOLUTION
+    # ======================================
+
     solution_lines = [
         line for line in stdout.splitlines()
         if line.startswith("v ")
@@ -202,10 +285,13 @@ def run_benchmark():
         encoding="utf-8"
     )
 
-    # Métadonnées
+    # ======================================
+    # MÉTADONNÉES
+    # ======================================
+
     metrics = {
 
-        "solver": SOLVER_NAME,
+        "solver": solver_name,
 
         "timestamp": timestamp,
 
@@ -241,26 +327,39 @@ def run_benchmark():
 
         "environment": {
 
-            "docker_image": IMAGE,
+            "docker_image": image,
+
+            "executable": executable,
 
             "os": platform.platform(),
 
             "python_version": platform.python_version(),
 
-            "memory_limit": "2g",
+            "memory_limit": MEMORY_LIMIT,
 
-            "cpu_limit": 2
+            "cpu_limit": CPU_LIMIT
         }
     }
+
+    # ======================================
+    # ÉCRITURE JSON ET CSV
+    # ======================================
 
     with open(output_dir / "metrics.json", "w") as f:
 
         json.dump(metrics, f, indent=4)
-        update_comparison(metrics)
 
-    print("\n========== RÉSULTATS ==========")
+    update_comparison(metrics)
+
+    # ======================================
+    # AFFICHAGE
+    # ======================================
+
+    print("\n========== RÉSULTATS :", solver_name.upper(), "==========")
 
     print("Statut :", status)
+
+    print("Exit code :", process.returncode)
 
     print("Wall time :", wall_time, "secondes")
 
@@ -276,51 +375,92 @@ def run_benchmark():
 
     print("Dossier :", output_dir)
 
+    return metrics
 
-def update_comparison(metrics):
 
-    csv_path = RESULTS_DIR / "comparaison.csv"
+# ==========================================
+# BENCHMARK GLOBAL
+# ==========================================
 
-    fields = [
-        "timestamp",
-        "solver",
-        "status",
-        "wall_time_seconds",
-        "cpu_time_seconds",
-        "cpu_usage_percent",
-        "peak_ram_mib",
-        "variables",
-        "clauses",
-        "sha256"
-    ]
+def run_benchmark():
 
-    row = {
-        "timestamp": metrics["timestamp"],
-        "solver": metrics["solver"],
-        "status": metrics["status"],
-        "wall_time_seconds":
-            metrics["performance"]["wall_time_seconds"],
-        "cpu_time_seconds":
-            metrics["performance"]["cpu_time_seconds"],
-        "cpu_usage_percent":
-            metrics["performance"]["cpu_usage_percent"],
-        "peak_ram_mib":
-            metrics["performance"]["peak_ram_mib"],
-        "variables": metrics["problem"]["variables"],
-        "clauses": metrics["problem"]["clauses"],
-        "sha256": metrics["problem"]["sha256"]
-    }
+    # Vérification de l'instance
+    if not INSTANCE.exists():
+        raise FileNotFoundError(INSTANCE)
 
-    with open(csv_path, "a", newline="", encoding="utf-8") as f:
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
-        writer = csv.DictWriter(f, fieldnames=fields)
+    # Vérification Docker
+    subprocess.run(
+        ["docker", "info"],
+        check=True,
+        capture_output=True,
+        text=True
+    )
 
-        if f.tell() == 0:
-            writer.writeheader()
+    # Copie de l'instance
+    timestamp = datetime.now().strftime(
+        "%Y-%m-%d_%H-%M-%S"
+    )
 
-        writer.writerow(row)
+    problem_copy = RESULTS_DIR / f"problem_{timestamp}.cnf"
 
+    problem_copy.write_bytes(INSTANCE.read_bytes())
+
+    # Informations CNF
+    cnf_info = parse_cnf(problem_copy)
+
+    print("\n========== BENCHMARK GLOBAL ==========")
+
+    print("Instance :", INSTANCE.name)
+
+    print("Variables :", cnf_info["variables"])
+
+    print("Clauses :", cnf_info["clauses"])
+
+    print("SHA256 :", sha256_file(problem_copy))
+
+    # Lancement des solveurs
+    all_results = []
+
+    for solver_name, config in SOLVERS.items():
+
+        metrics = run_solver(
+            solver_name,
+            config,
+            problem_copy,
+            cnf_info
+        )
+
+        all_results.append(metrics)
+
+    # ======================================
+    # COMPARAISON FINALE
+    # ======================================
+
+    print("\n========== COMPARAISON FINALE ==========")
+
+    for metrics in all_results:
+
+        name = metrics["solver"]
+
+        perf = metrics["performance"]
+
+        print(f"\n{name.upper()}")
+
+        print("Statut :", metrics["status"])
+
+        print("Temps :", perf["wall_time_seconds"], "s")
+
+        print("RAM :", perf["peak_ram_mib"], "MiB")
+
+    print("\nRésultats enregistrés dans :", RESULTS_DIR)
+
+
+# ==========================================
+# MAIN
+# ==========================================
 
 if __name__ == "__main__":
+
     run_benchmark()
-    

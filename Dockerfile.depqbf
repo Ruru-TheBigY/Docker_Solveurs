@@ -1,0 +1,53 @@
+
+FROM debian:bookworm-slim
+
+# ==========================================
+# DÉPENDANCES
+# ==========================================
+
+RUN apt-get update && apt-get install -y \
+    git \
+    wget \
+    ca-certificates \
+    build-essential \
+    bash \
+    tar \
+    time \
+    && rm -rf /var/lib/apt/lists/*
+
+
+# ==========================================
+# RÉCUPÉRATION DE DEPQBF
+# ==========================================
+
+WORKDIR /opt
+
+RUN git clone --branch version-6.03 \
+    https://github.com/lonsing/depqbf.git
+
+
+# ==========================================
+# COMPILATION
+# ==========================================
+
+WORKDIR /opt/depqbf
+
+RUN chmod +x compile.sh && ./compile.sh
+
+
+# ==========================================
+# VÉRIFICATION
+# ==========================================
+
+RUN test -x /opt/depqbf/depqbf
+
+
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
+ENV PATH="/opt/depqbf:${PATH}"
+
+WORKDIR /data
+
+ENTRYPOINT ["depqbf"]
