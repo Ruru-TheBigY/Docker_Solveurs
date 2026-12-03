@@ -1,0 +1,39 @@
+x-env: &env
+  MODEL: ${MODEL:-/work/model/horaire.mzn}
+  DATA: ${DATA:-/work/model/bench_A.dzn}
+  SOLVER: ${SOLVER:-cp-sat}
+  TIME_LIMIT_S: ${TIME_LIMIT_S:-300}
+  SUB_LIMIT_S: ${SUB_LIMIT_S:-60}
+  START_EPOCH: ${START_EPOCH:-0}
+  SHARE_BOUND: ${SHARE_BOUND:-0}
+  OBJ_VAR: ${OBJ_VAR:-}
+  FREE_SEARCH: ${FREE_SEARCH:-1}
+  WORK_DIR: /work
+
+x-common: &common
+  build: .
+  image: ppc-minizinc
+  user: "${UID:-1000}:${GID:-1000}"
+  volumes:
+    - ./work:/work
+    - ./src:/app:ro
+
+services:
+  # Phase 2 : N conteneurs (--scale worker=N) piochent les sous-problèmes dans work/queue
+  worker:
+    <<: *common
+    command: ["python3", "/app/worker.py", "--mode", "worker"]
+    cpus: ${WORKER_CORES:-2}
+    environment:
+      <<: *env
+      CORES: ${WORKER_CORES:-2}
+
+  # Référence : le problème complet, un seul conteneur, tous les cœurs
+  baseline:
+    <<: *common
+    profiles: ["baseline"]
+    command: ["python3", "/app/worker.py", "--mode", "baseline"]
+    cpus: ${BASELINE_CORES:-4}
+    environment:
+      <<: *env
+      CORES: ${BASELINE_CORES:-4}
